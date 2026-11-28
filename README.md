@@ -18,7 +18,8 @@ Aplicación web instalable en iPhone para ver los eventos significativos de segu
 
 ### Formato de Excel esperado
 
-La app busca la hoja cuyo nombre contenga «Eventos» (hoy `02_Eventos_EMS`) y reconoce las columnas **por su nombre**:
+El libro puede tener otras hojas (Correos, Estadísticas, etc.): la app elige la hoja de eventos por sus columnas
+(hoy `02_Eventos_EMS`) y muestra al final del Resumen qué hoja leyó y la fecha del archivo. Reconoce las columnas **por su nombre**:
 `ID_Evento`, `Numero_EMS`, `Fecha_Evento` (texto `DD-MM-AAAA` o fecha de Excel), `Tipo_Evento`, `Titulo_Descripcion`,
 `Riesgo_Material_Informado`, `Control_Critico_Informado`, `Gerencia_Area`, `Severidad_Actual`, `Lesion`,
 `Acciones_Inmediatas_Informadas`, `Alcance_Tecnico`, `Alcance_Practico`, `Aprendizaje_Transversal`, `Fuente`,
@@ -29,6 +30,9 @@ La app busca la hoja cuyo nombre contenga «Eventos» (hoy `02_Eventos_EMS`) y r
 1. (Una vez) Instala **OneDrive**, inicia sesión con la cuenta corporativa y marca el archivo como *disponible sin conexión*. En la app **Archivos** → Explorar → «…» → Editar, activa OneDrive.
 2. Abre la app **HSE BHP** → **Cargar Excel** → Archivos → OneDrive → carpeta *AGENTE HSE BHP - PRUEBA* → `Registro_Definitivo_Agente_HSE_BHP.xlsx`.
 3. Listo: los datos quedan guardados en el teléfono hasta que cargues otro archivo.
+
+Si la app avisa que el último evento es de hace varios días, probablemente cargaste una copia antigua de OneDrive:
+abre la app **OneDrive**, espera que el archivo se sincronice y vuelve a cargarlo.
 
 ## Desarrollo
 

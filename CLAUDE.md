@@ -14,7 +14,9 @@ PWA estática (Vite + JavaScript sin framework) para ver en iPhone los eventos E
 ## Estructura
 
 - `index.html` — marcado, metaetiquetas PWA/iOS.
-- `src/excel.js` — lectura del Excel y normalización. Columnas por **nombre** (mapa `ALIAS`), fechas `DD-MM-AAAA`
+- `src/excel.js` — lectura del Excel y normalización. La hoja se elige por sus **columnas** (`FIRMA_EVENTOS`: exige
+  `Fecha_Evento` o `Titulo_Descripcion`), no por su nombre ni posición: el libro real tiene 11 hojas y `03_Estadisticas`
+  comparte `Numero_EMS`/`Tipo_Evento`. Columnas por **nombre** (mapa `ALIAS`), fechas `DD-MM-AAAA`
   o fecha de Excel, agrupación de `Gerencia_Area` (`REGLAS_GERENCIA`) y de riesgo material (`REGLAS_RIESGO`).
   Definiciones de negocio: `esPendiente` (N° EMS sin asignar) y `esAccidente` (tipo «Lesión»).
 - `src/main.js` — estado, filtros, indicadores, lista, detalle (`<dialog>` + `history` para el gesto atrás), registro del SW.
@@ -26,7 +28,8 @@ PWA estática (Vite + JavaScript sin framework) para ver en iPhone los eventos E
 
 ## Datos reales (nov 2026)
 
-Hoja `02_Eventos_EMS`, tabla `tblEventos`, 63 filas. `Tipo_Evento`: Hazard / Lesión. `Numero_EMS` numérico o «Pendiente».
+Libro con 11 hojas (01_Correos, 02_Eventos_EMS, 03_Estadisticas … 10_Reglas_Calidad, 00_Resumen); los eventos están en
+`02_Eventos_EMS`, tabla `tblEventos`, 63 filas. `Tipo_Evento`: Hazard / Lesión. `Numero_EMS` numérico o «Pendiente».
 `Severidad_Actual` mezcla números y texto (0, 1, X, AL0, Pendiente). `Estado_Revision` hoy es siempre «Pendiente revisión HSE».
 No hay columna de severidad potencial (la app la muestra si aparece). `Columna1` es una fórmula con `#REF!`: no se usa.
 `Gerencia_Area` es texto libre con muchas variantes: si aparece una nueva gerencia mal agrupada, agrega una regla en `REGLAS_GERENCIA`.

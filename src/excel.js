@@ -143,14 +143,23 @@ export function grupoRiesgo(r) {
 export const esPendiente = (e) => !e.numeroEms || clave(e.numeroEms) === 'pendiente';
 export const esAccidente = (e) => e.tipo === 'Lesión';
 
+// Columnas que identifican la hoja de eventos. Otras hojas (p. ej. 03_Estadisticas) comparten
+// algunas (Numero_EMS, Tipo_Evento), pero no Fecha_Evento ni Titulo_Descripcion.
+const FIRMA_EVENTOS = ['idevento', 'numeroems', 'fechaevento', 'tipoevento', 'titulodescripcion',
+  'riesgomaterialinformado', 'controlcriticoinformado', 'gerenciaarea', 'severidadactual'];
+
 function elegirHoja(wb) {
-  const porNombre = wb.SheetNames.find((n) => clave(n).includes('evento'));
-  if (porNombre) return porNombre;
-  const porColumna = wb.SheetNames.find((n) => {
-    const fila = utils.sheet_to_json(wb.Sheets[n], { header: 1, range: 0 })[0] || [];
-    return fila.some((c) => clave(c) === 'idevento' || clave(c) === 'numeroems');
-  });
-  return porColumna || wb.SheetNames[0];
+  let mejor = null;
+  for (const n of wb.SheetNames) {
+    const fila = (utils.sheet_to_json(wb.Sheets[n], { header: 1, range: 0 })[0] || []).map(clave);
+    if (!fila.includes('fechaevento') && !fila.includes('titulodescripcion')) continue;
+    const puntaje = FIRMA_EVENTOS.filter((c) => fila.includes(c)).length + (clave(n).includes('evento') ? 0.5 : 0);
+    if (puntaje >= 3 && (!mejor || puntaje > mejor.puntaje)) mejor = { n, puntaje };
+  }
+  if (!mejor) {
+    throw new Error(`No encontré la hoja de eventos (con columnas Fecha_Evento y Titulo_Descripcion). Hojas del archivo: ${wb.SheetNames.join(', ')}.`);
+  }
+  return mejor.n;
 }
 
 /**
@@ -217,6 +226,9 @@ export function leerExcel(buffer) {
     });
   }
   if (!eventos.length) throw new Error(`La hoja «${hoja}» no tiene eventos.`);
+  if (sinFecha > eventos.length / 2) {
+    throw new Error(`En la hoja «${hoja}», ${sinFecha} de ${eventos.length} eventos no tienen una Fecha_Evento válida (se espera DD-MM-AAAA).`);
+  }
   if (sinFecha) avisos.push(`${sinFecha} evento(s) sin fecha válida: aparecen en la lista, pero no en el gráfico por fecha.`);
 
   eventos.sort((a, b) => (b.fecha?.getTime() ?? 0) - (a.fecha?.getTime() ?? 0) || b.id.localeCompare(a.id));

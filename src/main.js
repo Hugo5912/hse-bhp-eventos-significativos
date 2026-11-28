@@ -26,14 +26,21 @@ function aviso(msg, tipo = 'info') {
 }
 
 // ---------- carga de datos ----------
-async function procesar(buffer, nombre, guardado, guardar) {
-  const { eventos, hoja, avisos } = leerExcel(buffer);
+async function procesar(reg, guardar) {
+  const { eventos, hoja, avisos } = leerExcel(reg.buffer);
   estado.eventos = eventos;
-  estado.meta = { nombre, guardado, hoja };
-  if (guardar) await guardarArchivo({ nombre, guardado, buffer });
+  estado.meta = { nombre: reg.nombre, guardado: reg.guardado, modificado: reg.modificado, hoja };
+  if (guardar) await guardarArchivo(reg);
   llenarSelects();
   render();
-  aviso(avisos.join(' '), 'info');
+
+  // Aviso si los datos parecen antiguos (p. ej. copia de OneDrive sin sincronizar)
+  const ultimo = eventos.map((e) => e.fecha).filter(Boolean).sort((a, b) => b - a)[0];
+  const dias = ultimo ? Math.floor((Date.now() - ultimo) / 86400000) : 0;
+  if (dias > 3) {
+    avisos.unshift(`El último evento es del ${fechaCorta(ultimo)} (hace ${dias} días). Si esperabas datos más recientes, el archivo puede ser una copia antigua: abre la app OneDrive para que se sincronice y vuelve a cargarlo.`);
+  }
+  aviso(avisos.join(' '), dias > 3 ? 'error' : 'info');
 }
 
 $('#input-excel').addEventListener('change', async (ev) => {
@@ -44,7 +51,7 @@ $('#input-excel').addEventListener('change', async (ev) => {
     aviso('Leyendo archivo…');
     const buffer = await file.arrayBuffer();
     estado.f = { ...FILTROS_VACIOS };
-    await procesar(buffer, file.name, Date.now(), true);
+    await procesar({ nombre: file.name, guardado: Date.now(), modificado: file.lastModified || null, buffer }, true);
     pedirPersistencia();
   } catch (err) {
     console.error(err);
@@ -55,7 +62,7 @@ $('#input-excel').addEventListener('change', async (ev) => {
 async function iniciar() {
   try {
     const reg = await leerArchivo();
-    if (reg?.buffer) await procesar(reg.buffer, reg.nombre, reg.guardado, false);
+    if (reg?.buffer) await procesar(reg, false);
     else render();
   } catch (err) {
     console.error(err);
@@ -150,9 +157,11 @@ function render() {
   if (!hay) { $('#archivo-info').textContent = 'Sin datos cargados'; return; }
 
   const m = estado.meta;
-  const cuando = new Date(m.guardado);
-  $('#archivo-info').textContent = `${plural(estado.eventos.length, 'evento')} · act. ${dd(cuando.getDate())}-${dd(cuando.getMonth() + 1)} ${dd(cuando.getHours())}:${dd(cuando.getMinutes())}`;
-  $('#archivo-info').title = `${m.nombre} (hoja ${m.hoja})`;
+  const hora = (t) => { const d = new Date(t); return `${fechaCorta(d)} ${dd(d.getHours())}:${dd(d.getMinutes())}`; };
+  const ref = m.modificado || m.guardado;
+  $('#archivo-info').textContent = `${plural(estado.eventos.length, 'evento')} · ${m.modificado ? 'archivo' : 'cargado'} ${hora(ref).slice(0, 5)} ${hora(ref).slice(-5)}`;
+  $('#fuente-info').textContent = `Hoja «${m.hoja}» de ${m.nombre}` +
+    (m.modificado ? ` · archivo modificado el ${hora(m.modificado)}` : '') + ` · cargado el ${hora(m.guardado)}.`;
 
   sincronizarControles();
   const n = contarFiltrosActivos();
