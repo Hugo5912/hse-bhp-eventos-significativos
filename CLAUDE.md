@@ -16,8 +16,9 @@ PWA estática (Vite + JavaScript sin framework) para ver en iPhone los eventos E
 - `index.html` — marcado, metaetiquetas PWA/iOS.
 - `src/excel.js` — lectura del Excel y normalización. La hoja se elige por sus **columnas** (`FIRMA_EVENTOS`: exige
   `Fecha_Evento` o `Titulo_Descripcion`), no por su nombre ni posición: el libro real tiene 11 hojas y `03_Estadisticas`
-  comparte `Numero_EMS`/`Tipo_Evento`. Columnas por **nombre** (mapa `ALIAS`), fechas `DD-MM-AAAA`
-  o fecha de Excel, agrupación de `Gerencia_Area` (`REGLAS_GERENCIA`) y de riesgo material (`REGLAS_RIESGO`).
+  comparte `Numero_EMS`/`Tipo_Evento`. Columnas por **nombre** (mapa `ALIAS`), fechas en varios formatos
+  (`aFecha`: DD-MM-AAAA, AAAA-MM-DD, «15 de noviembre de 2026», fecha de Excel); las filas sin fecha se muestran igual
+  y el aviso cita ejemplos del valor no reconocido, agrupación de `Gerencia_Area` (`REGLAS_GERENCIA`) y de riesgo material (`REGLAS_RIESGO`).
   Definiciones de negocio: `esPendiente` (N° EMS sin asignar) y `esAccidente` (tipo «Lesión»).
 - `src/main.js` — estado, filtros, indicadores, lista, detalle (`<dialog>` + `history` para el gesto atrás), registro del SW.
 - `src/charts.js` — Chart.js con solo los módulos usados; barras de una serie, etiquetas encima de las barras horizontales.

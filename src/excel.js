@@ -38,19 +38,28 @@ const ALIAS = {
 };
 
 /** Convierte texto DD-MM-AAAA, fecha de Excel o Date a Date (medianoche local). */
+const MESES_ES = { ene: 1, feb: 2, mar: 3, abr: 4, may: 5, jun: 6, jul: 7, ago: 8, sep: 9, set: 9, oct: 10, nov: 11, dic: 12 };
+
+/** Convierte a Date (medianoche local): texto DD-MM-AAAA, DD-MM-AA, AAAA-MM-DD, «15 de noviembre de 2026»,
+ *  «15-nov-2026», fecha de Excel (número de serie, también como texto) o Date. */
 export function aFecha(v) {
   if (v == null || v === '') return null;
   if (v instanceof Date && !isNaN(v)) return new Date(v.getFullYear(), v.getMonth(), v.getDate());
-  if (typeof v === 'number' && v > 20000 && v < 80000) {
+  const s = String(v).trim();
+  if (/^\d{5}(\.\d+)?$/.test(s) && +s > 20000 && +s < 80000) {
     // número de serie de Excel (días desde 1899-12-30)
-    const d = new Date(Math.round((v - 25569) * 86400000));
+    const d = new Date(Math.round((+s - 25569) * 86400000));
     return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
   }
-  const s = String(v).trim();
-  let m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/); // DD-MM-AAAA
-  if (m) return valida(+m[3], +m[2], +m[1]);
-  m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); // AAAA-MM-DD
+  let m = s.match(/(?:^|\D)(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)/); // AAAA-MM-DD
   if (m) return valida(+m[1], +m[2], +m[3]);
+  m = s.match(/(?:^|\D)(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})(?!\d)/); // DD-MM-AAAA o DD-MM-AA
+  if (m) return valida(m[3].length === 2 ? 2000 + +m[3] : +m[3], +m[2], +m[1]);
+  const t = sinTildes(s);
+  m = t.match(/(\d{1,2})(?:\s*de\s*|[\s\-/.]+)([a-z]{3})[a-z]*\.?(?:\s*de\s*|[\s\-/.,]+)(\d{4})/); // 15 de noviembre de 2026, 15-nov-2026
+  if (m && MESES_ES[m[2]]) return valida(+m[3], MESES_ES[m[2]], +m[1]);
+  m = t.match(/([a-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})/); // noviembre 15, 2026
+  if (m && MESES_ES[m[1]]) return valida(+m[3], MESES_ES[m[1]], +m[2]);
   return null;
 }
 function valida(a, mes, d) {
@@ -187,6 +196,7 @@ export function leerExcel(buffer) {
 
   const avisos = [];
   let sinFecha = 0;
+  const ejemplosMalos = [];
   const eventos = [];
   for (const f of filas) {
     const v = (campo) => (col[campo] ? f[col[campo]] : null);
@@ -195,7 +205,11 @@ export function leerExcel(buffer) {
     const numeroEms = texto(v('numeroEms'));
     if (!titulo && !id && !numeroEms) continue; // fila vacía
     const fecha = aFecha(v('fecha'));
-    if (!fecha) sinFecha++;
+    if (!fecha) {
+      sinFecha++;
+      const crudo = v('fecha');
+      if (ejemplosMalos.length < 3 && crudo != null && crudo !== '') ejemplosMalos.push(`«${String(crudo).slice(0, 40)}»`);
+    }
     const gerencia = texto(v('gerencia'));
     const riesgo = texto(v('riesgo'));
     eventos.push({
@@ -226,10 +240,12 @@ export function leerExcel(buffer) {
     });
   }
   if (!eventos.length) throw new Error(`La hoja «${hoja}» no tiene eventos.`);
-  if (sinFecha > eventos.length / 2) {
-    throw new Error(`En la hoja «${hoja}», ${sinFecha} de ${eventos.length} eventos no tienen una Fecha_Evento válida (se espera DD-MM-AAAA).`);
+  if (!col.fecha) {
+    avisos.push(`No encontré la columna Fecha_Evento en la hoja «${hoja}». Columnas: ${encabezados.slice(0, 25).join(', ')}.`);
+  } else if (sinFecha) {
+    avisos.push(`${sinFecha} de ${eventos.length} evento(s) sin fecha reconocible: aparecen en la lista, pero no en el gráfico por fecha.` +
+      (ejemplosMalos.length ? ` Ejemplos de lo que dice la columna ${col.fecha}: ${ejemplosMalos.join(', ')}.` : ` La columna ${col.fecha} está vacía.`));
   }
-  if (sinFecha) avisos.push(`${sinFecha} evento(s) sin fecha válida: aparecen en la lista, pero no en el gráfico por fecha.`);
 
   eventos.sort((a, b) => (b.fecha?.getTime() ?? 0) - (a.fecha?.getTime() ?? 0) || b.id.localeCompare(a.id));
   return { hoja, eventos, columnas: col, avisos };
