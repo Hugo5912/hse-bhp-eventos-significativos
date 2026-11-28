@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Eventos HSE BHP</title>
+    <meta name="description" content="Visualizador de eventos significativos de seguridad (EMS). Los datos se procesan solo en el dispositivo." />
+
+    <!-- PWA / iOS -->
+    <link rel="manifest" href="./manifest.json" />
+    <meta name="theme-color" content="#d95d1a" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="HSE BHP" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" href="./icons/favicon.png" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar__title">
+        <img src="./icons/favicon.png" alt="" width="28" height="28" />
+        <div>
+          <h1>Eventos HSE</h1>
+          <p id="archivo-info" class="muted">Sin datos cargados</p>
+        </div>
+      </div>
+      <label class="btn btn--primary" for="input-excel">Cargar Excel</label>
+      <input id="input-excel" type="file" hidden
+        accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" />
+    </header>
+
+    <main>
+      <div id="aviso" class="aviso" role="status" hidden></div>
+
+      <!-- Estado vacío -->
+      <section id="vacio" class="vacio">
+        <img src="./icons/icon-192.png" alt="" width="96" height="96" />
+        <h2>Carga el registro de eventos</h2>
+        <p>Toca <strong>Cargar Excel</strong> y elige <em>Registro_Definitivo_Agente_HSE_BHP.xlsx</em> desde la app Archivos (OneDrive, iCloud o En mi iPhone).</p>
+        <label class="btn btn--primary btn--grande" for="input-excel">Cargar Excel</label>
+        <p class="muted pequeno">🔒 El archivo se lee solo en este teléfono. No se envía a ningún servidor. La app recuerda el último archivo cargado.</p>
+      </section>
+
+      <!-- App con datos -->
+      <section id="app" hidden>
+        <nav class="tabs" role="tablist">
+          <button role="tab" data-tab="resumen" aria-selected="true">Resumen</button>
+          <button role="tab" data-tab="eventos" aria-selected="false">Eventos <span id="tab-count" class="badge"></span></button>
+        </nav>
+
+        <details id="filtros" class="filtros">
+          <summary>Filtros <span id="filtros-activos" class="badge" hidden></span></summary>
+          <div class="filtros__grid">
+            <label>Desde<input type="date" id="f-desde" /></label>
+            <label>Hasta<input type="date" id="f-hasta" /></label>
+            <label>Tipo<select id="f-tipo"></select></label>
+            <label>Gerencia / área<select id="f-gerencia"></select></label>
+            <label>Riesgo material<select id="f-riesgo"></select></label>
+            <label>Estado de revisión<select id="f-estado"></select></label>
+            <label class="check"><input type="checkbox" id="f-pendiente" /> Solo eventos «Pendiente» (N° EMS sin asignar)</label>
+          </div>
+          <button id="f-limpiar" class="btn btn--link" type="button">Limpiar filtros</button>
+        </details>
+
+        <!-- Resumen -->
+        <div id="panel-resumen" role="tabpanel">
+          <div class="kpis">
+            <button class="kpi" data-kpi="total"><span class="kpi__label">Total de eventos</span><span class="kpi__value" id="k-total">–</span><span class="kpi__sub" id="k-total-sub"></span></button>
+            <button class="kpi" data-kpi="mes"><span class="kpi__label">Eventos del mes</span><span class="kpi__value" id="k-mes">–</span><span class="kpi__sub" id="k-mes-sub"></span></button>
+            <button class="kpi" data-kpi="pendiente"><span class="kpi__label">Pendiente</span><span class="kpi__value" id="k-pend">–</span><span class="kpi__sub">N° EMS sin asignar</span></button>
+            <button class="kpi" data-kpi="accidentes"><span class="kpi__label">Accidentes</span><span class="kpi__value" id="k-acc">–</span><span class="kpi__sub">Eventos con lesión</span></button>
+          </div>
+          <p class="muted pequeno" id="k-revision"></p>
+
+          <article class="card">
+            <h3 id="t-tiempo">Eventos por mes</h3>
+            <div class="chart" id="c-tiempo-wrap"><canvas id="c-tiempo"></canvas></div>
+          </article>
+          <article class="card">
+            <h3>Por tipo de evento</h3>
+            <div class="chart" id="c-tipo-wrap"><canvas id="c-tipo"></canvas></div>
+          </article>
+          <article class="card">
+            <h3>Por gerencia / área</h3>
+            <p class="muted pequeno">Agrupado por gerencia. Toca una barra para filtrar.</p>
+            <div class="chart" id="c-gerencia-wrap"><canvas id="c-gerencia"></canvas></div>
+          </article>
+          <article class="card">
+            <h3>Por riesgo material</h3>
+            <p class="muted pequeno">Toca una barra para filtrar.</p>
+            <div class="chart" id="c-riesgo-wrap"><canvas id="c-riesgo"></canvas></div>
+          </article>
+          <article class="card" id="card-potencial" hidden>
+            <h3>Por severidad potencial</h3>
+            <div class="chart" id="c-potencial-wrap"><canvas id="c-potencial"></canvas></div>
+          </article>
+          <article class="card" id="card-severidad">
+            <h3>Por severidad actual</h3>
+            <div class="chart" id="c-severidad-wrap"><canvas id="c-severidad"></canvas></div>
+          </article>
+        </div>
+
+        <!-- Eventos -->
+        <div id="panel-eventos" role="tabpanel" hidden>
+          <input id="buscar" class="buscar" type="search" inputmode="numeric" autocomplete="off"
+            placeholder="Buscar por N° EMS o ID…" aria-label="Buscar por número de EMS" />
+          <p id="lista-info" class="muted pequeno"></p>
+          <ul id="lista" class="lista"></ul>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="detalle" class="detalle">
+      <div class="detalle__head">
+        <button id="detalle-cerrar" class="btn btn--link" type="button">‹ Volver</button>
+      </div>
+      <div id="detalle-body" class="detalle__body"></div>
+    </dialog>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "name": "hse-bhp-pwa",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "icons": "python3 scripts/generar_iconos.py"
+  },
+  "dependencies": {
+    "chart.js": "^4.5.0",
+    "xlsx": "0.18.5"
+  },
+  "devDependencies": {
+    "vite": "^7.3.8"
+  }
+}

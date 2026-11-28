@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.DS_Store
+# Nunca subir datos de eventos al repositorio
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+*.pdf

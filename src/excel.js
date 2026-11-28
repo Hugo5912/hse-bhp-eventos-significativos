@@ -1,0 +1,224 @@
+// Lectura del Excel con SheetJS y normalización de cada evento.
+// Las columnas se buscan por nombre (no por posición), así la app tolera
+// columnas nuevas, reordenadas o faltantes.
+import { read, utils } from 'xlsx';
+
+/** Quita tildes, pasa a minúsculas y deja solo letras/números. */
+export const clave = (s) =>
+  String(s ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9&]/g, '');
+
+const sinTildes = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+// campo interno -> nombres de columna aceptados (ya pasados por clave())
+const ALIAS = {
+  id: ['idevento', 'id'],
+  pagina: ['paginapdf', 'pagina'],
+  numeroEms: ['numeroems', 'nems', 'noems', 'ems', 'numeroevento'],
+  fecha: ['fechaevento', 'fecha'],
+  tipo: ['tipoevento', 'tipo'],
+  titulo: ['titulodescripcion', 'titulo', 'descripcion'],
+  riesgo: ['riesgomaterialinformado', 'riesgomaterial', 'riesgo'],
+  control: ['controlcriticoinformado', 'controlcritico'],
+  gerencia: ['gerenciaarea', 'gerencia', 'area'],
+  severidad: ['severidadactual', 'severidad'],
+  potencial: ['severidadpotencial', 'potencial', 'potencialseveridad'],
+  lesion: ['lesion'],
+  acciones: ['accionesinmediatasinformadas', 'accionesinmediatas'],
+  alcanceTecnico: ['alcancetecnico'],
+  alcancePractico: ['alcancepractico'],
+  aprendizaje: ['aprendizajetransversal', 'aprendizaje'],
+  fuente: ['fuente'],
+  confianza: ['confianzaextraccion', 'confianza'],
+  estado: ['estadorevision', 'estado'],
+  observacion: ['observacioncontrolcalidad', 'observacion', 'observaciones'],
+};
+
+/** Convierte texto DD-MM-AAAA, fecha de Excel o Date a Date (medianoche local). */
+export function aFecha(v) {
+  if (v == null || v === '') return null;
+  if (v instanceof Date && !isNaN(v)) return new Date(v.getFullYear(), v.getMonth(), v.getDate());
+  if (typeof v === 'number' && v > 20000 && v < 80000) {
+    // número de serie de Excel (días desde 1899-12-30)
+    const d = new Date(Math.round((v - 25569) * 86400000));
+    return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  }
+  const s = String(v).trim();
+  let m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/); // DD-MM-AAAA
+  if (m) return valida(+m[3], +m[2], +m[1]);
+  m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); // AAAA-MM-DD
+  if (m) return valida(+m[1], +m[2], +m[3]);
+  return null;
+}
+function valida(a, mes, d) {
+  const f = new Date(a, mes - 1, d);
+  return f.getMonth() === mes - 1 && f.getDate() === d ? f : null;
+}
+
+const texto = (v) => (v == null ? '' : String(v).trim());
+
+function tipoNormal(t) {
+  const k = clave(t);
+  if (!k) return 'Sin tipo';
+  if (k.startsWith('lesion')) return 'Lesión';
+  if (k === 'hazard') return 'Hazard';
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+function lesionNormal(l) {
+  const base = texto(l).split('(')[0].trim();
+  const k = clave(base);
+  if (!k) return '';
+  if (k.startsWith('sinlesion')) return 'Sin lesión';
+  if (k === 'na' || k === 'noaplica') return 'N/A';
+  return base;
+}
+
+function severidadNormal(v) {
+  const s = texto(v);
+  if (!s) return 'Sin dato';
+  if (clave(s) === 'pendiente') return 'Pendiente';
+  return s.toUpperCase();
+}
+
+// Reglas para agrupar Gerencia_Area (texto libre con muchas variantes).
+// El orden importa: la primera regla que coincide gana.
+const REGLAS_GERENCIA = [
+  [/catodo/, 'Cátodos'],
+  [/concentrador|laguna seca/, 'Concentradora'],
+  [/ch&c|chancado/, 'Chancado y Correas'],
+  [/\bgpm\b/, 'GPM'],
+  [/\bgom\b/, 'GOM'],
+  [/production mine service|pms&a|drill and blast/, 'PMS&A'],
+  [/produccion mina|zona autonoma/, 'Producción Mina'],
+  [/gmem|mantencion mina|equipos? (semi )?moviles|semi moviles/, 'Mantención Mina'],
+  [/\bi&s\b|i&s ?-/, 'I&S'],
+  [/project delivery/, 'Project Delivery'],
+  [/\bpmda\b/, 'PMDA'],
+  [/operaciones integradas/, 'Operaciones Integradas'],
+  [/contratos transversales/, 'Contratos Transversales'],
+];
+
+export function grupoGerencia(g) {
+  const s = sinTildes(g).replace(/\s+/g, ' ').trim();
+  if (!s) return 'Sin dato';
+  for (const [re, nombre] of REGLAS_GERENCIA) if (re.test(s)) return nombre;
+  // por defecto: primer tramo antes de "/" o "|", sin la palabra "Gerencia"
+  const primero = String(g).split(/[/|]/)[0].replace(/^\s*gerencia\s+/i, '').trim();
+  return primero ? primero.charAt(0).toUpperCase() + primero.slice(1) : 'Sin dato';
+}
+
+// Agrupa Riesgo_Material_Informado (mismo riesgo escrito de varias formas).
+const REGLAS_RIESGO = [
+  [/^(n\/?a|no aplica)\.?$/, 'No aplica'],
+  [/caida de persona/, 'Caída de persona desde altura'],
+  [/caida de roca/, 'Caída de rocas'],
+  [/caida de objeto|caida de carga/, 'Caída de objetos'],
+  [/impacto (persona|vehiculo)|equipo movil a persona|persona equipo movil/, 'Impacto vehículo / equipo móvil a persona'],
+  [/choque|colision|volcamiento/, 'Choque, colisión y volcamiento'],
+  [/atrapamiento|aplastamiento/, 'Atrapamiento / aplastamiento'],
+  [/energia electrica|arco electrico/, 'Contacto con energía eléctrica'],
+  [/liberacion descontrolada/, 'Liberación descontrolada de energía'],
+  [/espacio(s)? confinado/, 'Espacio confinado'],
+  [/izaje/, 'Maniobras de izaje'],
+  [/incendio/, 'Incendio'],
+  [/explosivo/, 'Explosivos'],
+  [/ruta/, 'Accidente en ruta'],
+  [/inmersion/, 'Inmersión'],
+  [/inestabilidad|botadero/, 'Inestabilidad de pila / botadero'],
+];
+
+export function grupoRiesgo(r) {
+  const s = sinTildes(r).replace(/\s+/g, ' ').trim();
+  if (!s) return 'Sin dato';
+  for (const [re, nombre] of REGLAS_RIESGO) if (re.test(s)) return nombre;
+  const t = String(r).trim().replace(/\.$/, '');
+  return t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
+}
+
+/** ¿El evento está «Pendiente»? = N° EMS todavía sin asignar. */
+export const esPendiente = (e) => !e.numeroEms || clave(e.numeroEms) === 'pendiente';
+export const esAccidente = (e) => e.tipo === 'Lesión';
+
+function elegirHoja(wb) {
+  const porNombre = wb.SheetNames.find((n) => clave(n).includes('evento'));
+  if (porNombre) return porNombre;
+  const porColumna = wb.SheetNames.find((n) => {
+    const fila = utils.sheet_to_json(wb.Sheets[n], { header: 1, range: 0 })[0] || [];
+    return fila.some((c) => clave(c) === 'idevento' || clave(c) === 'numeroems');
+  });
+  return porColumna || wb.SheetNames[0];
+}
+
+/**
+ * Lee el archivo y devuelve { hoja, eventos, columnas, avisos }.
+ * @param {ArrayBuffer} buffer
+ */
+export function leerExcel(buffer) {
+  const wb = read(buffer, { type: 'array', cellDates: true });
+  const hoja = elegirHoja(wb);
+  const filas = utils.sheet_to_json(wb.Sheets[hoja], { defval: null, raw: true });
+  if (!filas.length) throw new Error(`La hoja «${hoja}» no tiene filas.`);
+
+  // mapa campo -> nombre real de la columna
+  const encabezados = Object.keys(filas[0]); // con defval:null todas las filas traen todas las columnas
+  const col = {};
+  for (const [campo, alias] of Object.entries(ALIAS)) {
+    for (const a of alias) {
+      const real = encabezados.find((h) => clave(h) === a);
+      if (real) { col[campo] = real; break; }
+    }
+  }
+  if (!col.fecha && !col.numeroEms && !col.id) {
+    throw new Error(`No se reconocen las columnas de eventos en la hoja «${hoja}» (se esperaba ID_Evento, Numero_EMS, Fecha_Evento…).`);
+  }
+
+  const avisos = [];
+  let sinFecha = 0;
+  const eventos = [];
+  for (const f of filas) {
+    const v = (campo) => (col[campo] ? f[col[campo]] : null);
+    const titulo = texto(v('titulo'));
+    const id = texto(v('id'));
+    const numeroEms = texto(v('numeroEms'));
+    if (!titulo && !id && !numeroEms) continue; // fila vacía
+    const fecha = aFecha(v('fecha'));
+    if (!fecha) sinFecha++;
+    const gerencia = texto(v('gerencia'));
+    const riesgo = texto(v('riesgo'));
+    eventos.push({
+      id: id || (numeroEms && clave(numeroEms) !== 'pendiente' ? `EMS-${numeroEms}` : `fila-${eventos.length + 2}`),
+      pagina: texto(v('pagina')),
+      numeroEms,
+      fecha,
+      fechaTexto: texto(v('fecha') instanceof Date ? '' : v('fecha')),
+      tipo: tipoNormal(texto(v('tipo'))),
+      titulo,
+      riesgo,
+      riesgoGrupo: grupoRiesgo(riesgo),
+      control: texto(v('control')),
+      gerencia,
+      gerenciaGrupo: grupoGerencia(gerencia),
+      severidad: severidadNormal(v('severidad')),
+      potencial: col.potencial ? severidadNormal(v('potencial')) : null,
+      lesion: lesionNormal(v('lesion')),
+      lesionDetalle: texto(v('lesion')),
+      acciones: texto(v('acciones')),
+      alcanceTecnico: texto(v('alcanceTecnico')),
+      alcancePractico: texto(v('alcancePractico')),
+      aprendizaje: texto(v('aprendizaje')),
+      fuente: texto(v('fuente')),
+      confianza: texto(v('confianza')),
+      estado: texto(v('estado')) || 'Sin estado',
+      observacion: texto(v('observacion')),
+    });
+  }
+  if (!eventos.length) throw new Error(`La hoja «${hoja}» no tiene eventos.`);
+  if (sinFecha) avisos.push(`${sinFecha} evento(s) sin fecha válida: aparecen en la lista, pero no en el gráfico por fecha.`);
+
+  eventos.sort((a, b) => (b.fecha?.getTime() ?? 0) - (a.fecha?.getTime() ?? 0) || b.id.localeCompare(a.id));
+  return { hoja, eventos, columnas: col, avisos };
+}
