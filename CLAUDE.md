@@ -18,7 +18,8 @@ PWA estática (Vite + JavaScript sin framework) para ver en iPhone los eventos E
   `Fecha_Evento` o `Titulo_Descripcion`), no por su nombre ni posición: el libro real tiene 11 hojas y `03_Estadisticas`
   comparte `Numero_EMS`/`Tipo_Evento`. Columnas por **nombre** (mapa `ALIAS`), fechas en varios formatos
   (`aFecha`: DD-MM-AAAA, AAAA-MM-DD, «15 de noviembre de 2026», fecha de Excel); las filas sin fecha se muestran igual
-  y el aviso cita ejemplos del valor no reconocido, agrupación de `Gerencia_Area` (`REGLAS_GERENCIA`) y de riesgo material (`REGLAS_RIESGO`).
+  y el aviso cita ejemplos del valor no reconocido, agrupación de `Gerencia_Area` (`REGLAS_GERENCIA`), riesgo material (`REGLAS_RIESGO`) y control crítico
+  (`REGLAS_CONTROL`: quita prefijos «CC N°x», «Fallido», «Ausente»). `Descripcion_Evento` (opcional) se muestra en el detalle.
   Definiciones de negocio: `esPendiente` (N° EMS sin asignar) y `esAccidente` (tipo «Lesión»).
 - `src/main.js` — estado, filtros, indicadores, lista, detalle (`<dialog>` + `history` para el gesto atrás), registro del SW.
 - `src/charts.js` — Chart.js con solo los módulos usados; barras de una serie, etiquetas encima de las barras horizontales.
@@ -30,10 +31,12 @@ PWA estática (Vite + JavaScript sin framework) para ver en iPhone los eventos E
 ## Datos reales (nov 2026)
 
 Libro con 11 hojas (01_Correos, 02_Eventos_EMS, 03_Estadisticas … 10_Reglas_Calidad, 00_Resumen); los eventos están en
-`02_Eventos_EMS`, tabla `tblEventos`, 63 filas. `Tipo_Evento`: Hazard / Lesión. `Numero_EMS` numérico o «Pendiente».
+`02_Eventos_EMS`, tabla `tblEventos` (90 filas al 28-11-2026; incluye `Descripcion_Evento`, a menudo vacía). `Tipo_Evento`: Hazard / Lesión. `Numero_EMS` numérico o «Pendiente».
 `Severidad_Actual` mezcla números y texto (0, 1, X, AL0, Pendiente). `Estado_Revision` hoy es siempre «Pendiente revisión HSE».
 No hay columna de severidad potencial (la app la muestra si aparece). `Columna1` es una fórmula con `#REF!`: no se usa.
-`Gerencia_Area` es texto libre con muchas variantes: si aparece una nueva gerencia mal agrupada, agrega una regla en `REGLAS_GERENCIA`.
+`Gerencia_Area` y `Control_Critico_Informado` son texto libre con muchas variantes: si un valor nuevo cae mal agrupado
+(o en «Otras»), agrega una regla en `REGLAS_GERENCIA` / `REGLAS_CONTROL`. El Resumen ya no grafica la severidad actual
+(a pedido del usuario: casi siempre es 0); se ve en el detalle.
 
 ## Comandos
 

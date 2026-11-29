@@ -58,6 +58,7 @@
             <label>Tipo<select id="f-tipo"></select></label>
             <label>Gerencia / área<select id="f-gerencia"></select></label>
             <label>Riesgo material<select id="f-riesgo"></select></label>
+            <label>Control crítico<select id="f-control"></select></label>
             <label>Estado de revisión<select id="f-estado"></select></label>
             <label class="check"><input type="checkbox" id="f-pendiente" /> Solo eventos «Pendiente» (N° EMS sin asignar)</label>
           </div>
@@ -97,9 +98,10 @@
             <h3>Por severidad potencial</h3>
             <div class="chart" id="c-potencial-wrap"><canvas id="c-potencial"></canvas></div>
           </article>
-          <article class="card" id="card-severidad">
-            <h3>Por severidad actual</h3>
-            <div class="chart" id="c-severidad-wrap"><canvas id="c-severidad"></canvas></div>
+          <article class="card">
+            <h3>Por control crítico</h3>
+            <p class="muted pequeno">Agrupado por tipo de control. Toca una barra para filtrar.</p>
+            <div class="chart" id="c-control-wrap"><canvas id="c-control"></canvas></div>
           </article>
         </div>
 

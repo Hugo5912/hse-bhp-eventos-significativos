@@ -22,6 +22,7 @@ const ALIAS = {
   tipo: ['tipoevento', 'tipo'],
   titulo: ['titulodescripcion', 'titulo', 'descripcion'],
   riesgo: ['riesgomaterialinformado', 'riesgomaterial', 'riesgo'],
+  descripcion: ['descripcionevento'],
   control: ['controlcriticoinformado', 'controlcritico'],
   gerencia: ['gerenciaarea', 'gerencia', 'area'],
   severidad: ['severidadactual', 'severidad'],
@@ -108,6 +109,7 @@ const REGLAS_GERENCIA = [
   [/project delivery/, 'Project Delivery'],
   [/\bpmda\b/, 'PMDA'],
   [/operaciones integradas/, 'Operaciones Integradas'],
+  [/\bw&l\b|warehouse/, 'Warehouse & Logistics'],
   [/contratos transversales/, 'Contratos Transversales'],
 ];
 
@@ -146,6 +148,42 @@ export function grupoRiesgo(r) {
   for (const [re, nombre] of REGLAS_RIESGO) if (re.test(s)) return nombre;
   const t = String(r).trim().replace(/\.$/, '');
   return t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
+}
+
+// Agrupa Control_Critico_Informado: el mismo control aparece con prefijos y redacciones distintas
+// («Control Crítico N°1 Fallido: …», «C.C 2: …», «Ausente: …»). El orden importa: gana la primera regla.
+const REGLAS_CONTROL = [
+  [/^(n\/?a|no aplica)\.?$/, 'No aplica'],
+  [/electric|puesta a tierra/, 'Instalaciones eléctricas / puesta a tierra'],
+  [/explosivo|maxam|camiones fabrica/, 'Explosivos'],
+  [/caida de roca|control de terreno|geotecn/, 'Control de terreno / caída de rocas'],
+  [/infraestructura vial|lay-?out/, 'Infraestructura vial y control de accesos'],
+  [/segregacion|delimitacion/, 'Segregación peatones / vehículos'],
+  [/proteccion(es)? fisica/, 'Protecciones físicas (hombre-máquina)'],
+  [/proteccion contra caida|caidas, certificacion/, 'Sistemas de protección contra caídas'],
+  [/plataforma|escalera|superficies elevada/, 'Plataformas, escaleras y superficies elevadas'],
+  [/caida de objeto|objetos que pueden caer|contencion|material acumulado/, 'Caída de objetos / contención'],
+  [/atmosferic/, 'Monitoreo y descontaminación atmosférica'],
+  [/incendio/, 'Detección y extinción de incendios'],
+  [/comunicacion efectiva|frecuencia radial|transmision de alertas/, 'Comunicación efectiva'],
+  [/izaje|levante|accesorios/, 'Izaje / levante'],
+  [/liberacion descontrolada|aislamiento|bloqueo|energia cero|oleo|neumatic/, 'Control de energías / aislamiento'],
+  [/pretil/, 'Pretiles'],
+  [/inmovilizacion|parqueo|vehiculos moviles/, 'Inmovilización y seguridad de equipos móviles'],
+  [/tecnologias criticas|conduccion segura/, 'Tecnologías para conducción segura'],
+  [/acreditacion|verificacion de maquinas|aptas al proposito|mantencion de sistemas|frenos/, 'Equipos aptos y mantenidos'],
+  [/acceso|zonas? de exclusion|aoz|interacciones seguras/, 'Control de acceso / zonas de exclusión'],
+];
+
+export function grupoControl(c) {
+  const s = sinTildes(c).replace(/\s+/g, ' ').trim();
+  if (!s) return 'Sin dato';
+  for (const [re, nombre] of REGLAS_CONTROL) if (re.test(s)) return nombre;
+  // por defecto: el texto sin viñetas ni prefijos tipo «Control crítico N°2 Fallido:»
+  const t = String(c).replace(/^[\s•\-]+/, '')
+    .replace(/^(control(es)?\s+cr[ií]tico|c\.?\s?c\.?)\s*(n[°º.]*\s*\d+)?\s*(fallido|ausente)?\s*[:\-–]?\s*/i, '')
+    .replace(/^(fallido|ausente)\s*[:\-–]?\s*/i, '').trim().replace(/\.$/, '');
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : 'Sin dato';
 }
 
 /** ¿El evento está «Pendiente»? = N° EMS todavía sin asignar. */
@@ -222,7 +260,9 @@ export function leerExcel(buffer) {
       titulo,
       riesgo,
       riesgoGrupo: grupoRiesgo(riesgo),
+      descripcion: texto(v('descripcion')),
       control: texto(v('control')),
+      controlGrupo: grupoControl(texto(v('control'))),
       gerencia,
       gerenciaGrupo: grupoGerencia(gerencia),
       severidad: severidadNormal(v('severidad')),

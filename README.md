@@ -13,14 +13,14 @@ Aplicación web instalable en iPhone para ver los eventos significativos de segu
 | Sección | Contenido |
 |---|---|
 | Indicadores | Total de eventos · Eventos del mes actual · **Pendiente** (N° EMS sin asignar) · **Accidentes** (eventos tipo «Lesión»). Al tocar un indicador se abre la lista filtrada. |
-| Gráficos | Eventos por día (o por mes, cuando hay más de un mes) · por tipo · por gerencia/área (agrupada) · por riesgo material (agrupado) · por severidad actual. Si el Excel trae una columna de severidad potencial, aparece su gráfico. Al tocar una barra de gerencia o riesgo se filtra la lista. |
+| Gráficos | Eventos por día (o por mes, cuando hay más de un mes) · por tipo · por gerencia/área (agrupada) · por riesgo material (agrupado) · por control crítico (agrupado). Si el Excel trae una columna de severidad potencial, aparece su gráfico. Al tocar una barra de gerencia, riesgo o control crítico se filtra la lista. |
 | Lista | Filtros por fechas, tipo, gerencia, riesgo, estado de revisión y «solo pendientes» · buscador por N° EMS o ID · al tocar un evento se abre su ficha completa. |
 
 ### Formato de Excel esperado
 
 El libro puede tener otras hojas (Correos, Estadísticas, etc.): la app elige la hoja de eventos por sus columnas
 (hoy `02_Eventos_EMS`) y muestra al final del Resumen qué hoja leyó y la fecha del archivo. Reconoce las columnas **por su nombre**:
-`ID_Evento`, `Numero_EMS`, `Fecha_Evento` (texto `DD-MM-AAAA` o fecha de Excel), `Tipo_Evento`, `Titulo_Descripcion`,
+`ID_Evento`, `Numero_EMS`, `Fecha_Evento` (texto `DD-MM-AAAA` o fecha de Excel), `Tipo_Evento`, `Titulo_Descripcion`, `Descripcion_Evento`,
 `Riesgo_Material_Informado`, `Control_Critico_Informado`, `Gerencia_Area`, `Severidad_Actual`, `Lesion`,
 `Acciones_Inmediatas_Informadas`, `Alcance_Tecnico`, `Alcance_Practico`, `Aprendizaje_Transversal`, `Fuente`,
 `Confianza_Extraccion`, `Estado_Revision`, `Observacion_Control_Calidad`. Las columnas extra se ignoran; si falta alguna, su gráfico o dato no aparece.

@@ -7,7 +7,7 @@ const $ = (sel) => document.querySelector(sel);
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const MESES_LARGO = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
-const FILTROS_VACIOS = { desde: '', hasta: '', tipo: '', gerencia: '', riesgo: '', estado: '', pendiente: false, q: '' };
+const FILTROS_VACIOS = { desde: '', hasta: '', tipo: '', gerencia: '', riesgo: '', control: '', estado: '', pendiente: false, q: '' };
 const estado = { eventos: [], meta: null, tab: 'resumen', f: { ...FILTROS_VACIOS } };
 
 // ---------- utilidades ----------
@@ -84,6 +84,7 @@ function llenarSelects() {
   opciones($('#f-tipo'), uniq('tipo'), 'Todos');
   opciones($('#f-gerencia'), uniq('gerenciaGrupo'), 'Todas');
   opciones($('#f-riesgo'), uniq('riesgoGrupo'), 'Todos');
+  opciones($('#f-control'), uniq('controlGrupo'), 'Todos');
   opciones($('#f-estado'), uniq('estado'), 'Todos');
 }
 
@@ -91,11 +92,11 @@ function sincronizarControles() {
   const f = estado.f;
   $('#f-desde').value = f.desde; $('#f-hasta').value = f.hasta;
   $('#f-tipo').value = f.tipo; $('#f-gerencia').value = f.gerencia;
-  $('#f-riesgo').value = f.riesgo; $('#f-estado').value = f.estado;
+  $('#f-riesgo').value = f.riesgo; $('#f-control').value = f.control; $('#f-estado').value = f.estado;
   $('#f-pendiente').checked = f.pendiente; $('#buscar').value = f.q;
 }
 
-const CONTROLES = { 'f-desde': 'desde', 'f-hasta': 'hasta', 'f-tipo': 'tipo', 'f-gerencia': 'gerencia', 'f-riesgo': 'riesgo', 'f-estado': 'estado' };
+const CONTROLES = { 'f-desde': 'desde', 'f-hasta': 'hasta', 'f-tipo': 'tipo', 'f-gerencia': 'gerencia', 'f-riesgo': 'riesgo', 'f-control': 'control', 'f-estado': 'estado' };
 for (const [id, campo] of Object.entries(CONTROLES)) {
   $('#' + id).addEventListener('change', (e) => { estado.f[campo] = e.target.value; render(); });
 }
@@ -114,13 +115,14 @@ function filtrados() {
     (!f.tipo || e.tipo === f.tipo) &&
     (!f.gerencia || e.gerenciaGrupo === f.gerencia) &&
     (!f.riesgo || e.riesgoGrupo === f.riesgo) &&
+    (!f.control || e.controlGrupo === f.control) &&
     (!f.estado || e.estado === f.estado) &&
     (!f.pendiente || esPendiente(e)));
 }
 
 function contarFiltrosActivos() {
   const f = estado.f;
-  return ['desde', 'hasta', 'tipo', 'gerencia', 'riesgo', 'estado'].filter((k) => f[k]).length + (f.pendiente ? 1 : 0);
+  return ['desde', 'hasta', 'tipo', 'gerencia', 'riesgo', 'control', 'estado'].filter((k) => f[k]).length + (f.pendiente ? 1 : 0);
 }
 
 // ---------- pestañas ----------
@@ -191,11 +193,11 @@ function renderResumen(ev) {
   renderTiempo(ev);
   barras('c-tipo', contar(ev, 'tipo'));
   barras('c-gerencia', {
-    ...contar(ev, 'gerenciaGrupo'),
+    ...contar(ev, 'gerenciaGrupo', { top: 10 }),
     onClick: (label) => { if (label !== 'Otras') { estado.f.gerencia = label; irA('eventos'); } },
   });
   barras('c-riesgo', {
-    ...contar(ev, 'riesgoGrupo'),
+    ...contar(ev, 'riesgoGrupo', { top: 12 }),
     onClick: (label) => { if (label !== 'Otras') { estado.f.riesgo = label; irA('eventos'); } },
   });
 
@@ -203,7 +205,10 @@ function renderResumen(ev) {
     const na = /^\d+$/.test(a), nb = /^\d+$/.test(b);
     return na && nb ? a - b : na ? -1 : nb ? 1 : a.localeCompare(b, 'es');
   };
-  barras('c-severidad', { ...contar(ev, 'severidad', { orden: ordenSev }), horizontal: false });
+  barras('c-control', {
+    ...contar(ev, 'controlGrupo', { top: 14 }),
+    onClick: (label) => { if (label !== 'Otras') { estado.f.control = label; irA('eventos'); } },
+  });
   const tienePot = ev.some((e) => e.potencial != null);
   $('#card-potencial').hidden = !tienePot;
   if (tienePot) barras('c-potencial', { ...contar(ev, 'potencial', { orden: ordenSev }), horizontal: false });
@@ -267,6 +272,7 @@ $('#lista').addEventListener('click', (ev) => {
 
 // ---------- detalle ----------
 const CAMPOS_DETALLE = [
+  ['Descripción del evento', 'descripcion'],
   ['Riesgo material informado', 'riesgo'],
   ['Control crítico informado', 'control'],
   ['Gerencia / área', 'gerencia'],
